@@ -2,6 +2,9 @@ from sqlalchemy.orm import Session
 from models.usuario import Usuario
 
 class UsuarioRepository:
+    def __init__(self):
+        self.model = Usuario
+
     def get_by_id(self, db: Session, user_id: int):
         return db.query(Usuario).filter(Usuario.id == user_id).first()
         

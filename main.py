@@ -32,6 +32,16 @@ from routes.metodo_pago_routes import metodo_pago_router
 from routes.pago_routes import pago_router
 from routes.comision_routes import comision_router
 
+# Bloque G — Geometría Operativa y Trazabilidad
+from routes.especialidad_tecnico_routes import router as especialidad_router
+from routes.turno_tecnico_routes import router as turno_router
+from routes.tracking_tecnico_routes import router as tracking_router
+from routes.bitacora_routes import router as bitacora_router
+from routes.despacho_routes import router as despacho_router
+
+# WebSocket — Notificaciones en tiempo real
+from routes.websocket_routes import websocket_router
+
 app = FastAPI(
     title="Veltra API - Atención de Emergencias Vehiculares",
     description="API Gateway principal para gestión estructural, identidades operativas y autorizaciones base.",
@@ -93,6 +103,16 @@ app.include_router(recomendacion_sucursal_router, prefix="/api/v1")
 app.include_router(metodo_pago_router, prefix="/api/v1")
 app.include_router(pago_router, prefix="/api/v1")
 app.include_router(comision_router, prefix="/api/v1")
+
+# Bloque G — Geometría Operativa y Trazabilidad
+app.include_router(especialidad_router, prefix="/api/v1")
+app.include_router(turno_router, prefix="/api/v1")
+app.include_router(tracking_router, prefix="/api/v1")
+app.include_router(bitacora_router, prefix="/api/v1")
+app.include_router(despacho_router, prefix="/api/v1")
+
+# WebSocket
+app.include_router(websocket_router, prefix="/api/v1")
 
 # Observación:
 # Omitimos db.Base.metadata.create_all(bind=engine) deliberadamente.

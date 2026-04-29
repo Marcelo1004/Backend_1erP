@@ -6,7 +6,7 @@ class EmpresaRepository:
     def get_by_id(self, db: Session, empresa_id: int):
         return db.query(Empresa).filter(Empresa.id == empresa_id).first()
         
-    def get_by_nit(self, db: Session, nit: str):
+    def get_by_nit(self, db: Session, nit: int):
         return db.query(Empresa).filter(Empresa.nit == nit).first()
         
     def get_all(self, db: Session):

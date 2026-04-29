@@ -3,6 +3,9 @@ from models.solicitud import Solicitud
 from schemas.solicitud import SolicitudCreate
 
 class SolicitudRepository:
+    def __init__(self):
+        self.model = Solicitud
+
     def get_by_id(self, db: Session, solicitud_id: int):
         return db.query(Solicitud).filter(Solicitud.id == solicitud_id).first()
 
@@ -26,7 +29,7 @@ class SolicitudRepository:
         )
 
     def create(self, db: Session, data: SolicitudCreate):
-        db_obj = Solicitud(**data.model_dump())
+        db_obj = self.model(**data.model_dump())
         db.add(db_obj)
         db.commit()
         db.refresh(db_obj)

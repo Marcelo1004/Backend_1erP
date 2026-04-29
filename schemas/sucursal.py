@@ -7,7 +7,8 @@ class SucursalBase(BaseModel):
     empresa_id: int
     nombre: str
     direccion: str
-    coordenadas: Optional[str] = None
+    latitud: Optional[float] = None
+    longitud: Optional[float] = None
     telefono: Optional[str] = None
     status: EstadoOrganizacion = EstadoOrganizacion.activo
 
@@ -17,7 +18,8 @@ class SucursalCreate(SucursalBase):
 class SucursalUpdate(BaseModel):
     nombre: Optional[str] = None
     direccion: Optional[str] = None
-    coordenadas: Optional[str] = None
+    latitud: Optional[float] = None
+    longitud: Optional[float] = None
     telefono: Optional[str] = None
     status: Optional[EstadoOrganizacion] = None
 

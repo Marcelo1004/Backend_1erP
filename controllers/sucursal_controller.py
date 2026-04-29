@@ -11,6 +11,7 @@ sucursal_controller = APIRouter()
 def get_sucursal_service():
     return SucursalService(SucursalRepository())
 
+
 @sucursal_controller.get("/", response_model=list[SucursalResponse], dependencies=[Depends(require_permissions(["ver_sucursal"]))])
 def get_sucursales(db: Session = Depends(get_db), svc: SucursalService = Depends(get_sucursal_service), current_user = Depends(get_current_user)):
     return svc.get_sucursales(db, current_user)

@@ -3,15 +3,21 @@ from schemas.solicitud import SolicitudCreate, SolicitudUpdate
 from repositories.solicitud_repository import SolicitudRepository
 from models.enums import EstadoSolicitud
 from datetime import datetime, timezone
+from services.bitacora_service import BitacoraService
+from repositories.bitacora_repository import BitacoraRepository
 
-# Máquina de estados: transiciones válidas
+_bitacora = BitacoraService(BitacoraRepository())
+
+# Máquina de estados: transiciones válidas (Flujo Veltra oficial)
 TRANSICIONES_VALIDAS = {
-    EstadoSolicitud.pendiente_taller: [EstadoSolicitud.aceptada, EstadoSolicitud.rechazada],
-    EstadoSolicitud.aceptada: [EstadoSolicitud.tecnico_asignado, EstadoSolicitud.cancelada],
+    EstadoSolicitud.pendiente_taller: [EstadoSolicitud.tecnico_asignado, EstadoSolicitud.rechazada, EstadoSolicitud.cancelada],
     EstadoSolicitud.tecnico_asignado: [EstadoSolicitud.en_camino, EstadoSolicitud.cancelada],
-    EstadoSolicitud.en_camino: [EstadoSolicitud.punto_encuentro],
-    EstadoSolicitud.punto_encuentro: [EstadoSolicitud.trabajo_en_proceso],
-    EstadoSolicitud.trabajo_en_proceso: [EstadoSolicitud.finalizada],
+    EstadoSolicitud.en_camino: [EstadoSolicitud.en_lugar, EstadoSolicitud.cancelada],
+    EstadoSolicitud.en_lugar: [EstadoSolicitud.trabajo_en_proceso, EstadoSolicitud.cancelada],
+    EstadoSolicitud.trabajo_en_proceso: [EstadoSolicitud.pendiente_pago, EstadoSolicitud.cancelada],
+    EstadoSolicitud.pendiente_pago: [EstadoSolicitud.pago_confirmado],
+    EstadoSolicitud.pago_confirmado: [EstadoSolicitud.diagnostico_registrado],
+    EstadoSolicitud.diagnostico_registrado: [EstadoSolicitud.finalizada],
     EstadoSolicitud.finalizada: [],
     EstadoSolicitud.rechazada: [],
     EstadoSolicitud.cancelada: [],
@@ -21,16 +27,32 @@ class SolicitudService:
     def __init__(self, repository: SolicitudRepository):
         self.repository = repository
 
-    def get_solicitudes(self, db: Session, current_user):
+    def get_solicitudes(self, db: Session, current_user, estado: str = None):
+        query = db.query(self.repository.model)
+        
         if current_user.is_staff:
-            return self.repository.get_all(db)
-        # Cliente: solo sus propias solicitudes
-        if current_user.type == "cliente":
-            return self.repository.get_by_cliente(db, current_user.id)
-        # Taller (empresa): solicitudes de su empresa
-        if current_user.empresa_id:
-            return self.repository.get_by_empresa(db, current_user.empresa_id)
-        return []
+            # Superuser / Moderador: ve todo
+            pass
+        elif current_user.type == "cliente":
+            # Cliente: solo lo suyo
+            query = query.filter(self.repository.model.cliente_id == current_user.id)
+        elif current_user.empresa_id:
+            # Personal de taller (Admin, Encargado, Técnico)
+            if current_user.sucursal_id:
+                # Si tiene sucursal (Encargado/Técnico), solo ve lo de su sucursal
+                query = query.filter(self.repository.model.sucursal_id == current_user.sucursal_id)
+            else:
+                # Si es Admin de empresa (sin sucursal fija), ve todo lo de su empresa
+                from models.sucursal import Sucursal
+                query = query.join(Sucursal, self.repository.model.sucursal_id == Sucursal.id)\
+                             .filter(Sucursal.empresa_id == current_user.empresa_id)
+        else:
+            return []
+
+        if estado:
+            query = query.filter(self.repository.model.estado == estado)
+            
+        return query.all()
 
     def get_solicitud(self, db: Session, solicitud_id: int, current_user):
         solicitud = self.repository.get_by_id(db, solicitud_id)
@@ -76,6 +98,9 @@ class SolicitudService:
             # La IA no debe bloquear la creacion de la solicitud
             print(f"[IA] Error en flujo post-creacion solicitud {sol_db.id}: {str(e)}")
 
+        _bitacora.registrar(db, "solicitud", sol_db.id, "creada",
+            f"Solicitud creada por cliente_id={current_user.id}.",
+            usuario_id=current_user.id)
         return sol_db
 
     def actualizar_estado(self, db: Session, solicitud_id: int, data: SolicitudUpdate, current_user):
@@ -115,7 +140,12 @@ class SolicitudService:
                 return self.repository.update(db, solicitud_id, data_dict)
 
         clean_update = data.model_dump(exclude_unset=True)
-        return self.repository.update(db, solicitud_id, clean_update)
+        res = self.repository.update(db, solicitud_id, clean_update)
+        if "estado" in clean_update:
+            _bitacora.registrar(db, "solicitud", solicitud_id, "estado_cambiado",
+                f"Estado cambiado a '{clean_update['estado']}'.",
+                usuario_id=current_user.id)
+        return res
 
     def cancelar_solicitud(self, db: Session, solicitud_id: int, motivo: str, current_user):
         solicitud = self.repository.get_by_id(db, solicitud_id)

@@ -12,3 +12,12 @@ class TokenData(BaseModel):
 class LoginRequest(BaseModel):
     email: str
     password: str
+
+class AuthMeResponse(BaseModel):
+    usuario_id: int
+    email: str
+    rol: str
+    cliente_id: Optional[int] = None
+    tecnico_id: Optional[int] = None
+    empresa_id: Optional[int] = None
+    sucursal_id: Optional[int] = None

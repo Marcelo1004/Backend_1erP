@@ -2,6 +2,9 @@ from sqlalchemy.orm import Session
 from schemas.usuario import UsuarioCreate, UsuarioUpdate
 from repositories.usuario_repository import UsuarioRepository
 from services.auth_service import AuthService
+from models.usuario import Usuario
+from models.rol import Rol
+from models.tecnico import Tecnico
 
 class UsuarioService:
     def __init__(self, repository: UsuarioRepository, auth_svc: AuthService):
@@ -14,18 +17,26 @@ class UsuarioService:
     def get_usuarios(self, db: Session, current_user):
         from models.usuario import Usuario
         query = db.query(Usuario)
+        
         if current_user.is_staff: # Superuser / Moderador
             return query.all()
-        elif current_user.type.lower() == "empresa":
+            
+        user_type = (current_user.type or "").lower()
+        
+        if user_type == "empresa":
             if current_user.sucursal_id:
                 # Tecnico / Encargado: solo su sucursal
                 return query.filter(Usuario.sucursal_id == current_user.sucursal_id).all()
-            else:
+            elif current_user.empresa_id:
                 # Admin Taller: toda su empresa
                 return query.filter(Usuario.empresa_id == current_user.empresa_id).all()
-        else:
+            else:
+                return []
+        elif user_type == "cliente":
             # Cliente: solo a si mismo
             return query.filter(Usuario.id == current_user.id).all()
+        else:
+            return []
 
     def get_usuario_by_id(self, db: Session, usuario_id: int, current_user):
         user = self.repository.get_by_id(db, usuario_id)
@@ -57,6 +68,9 @@ class UsuarioService:
         existing = self.repository.get_by_correo(db, correo_normalizado)
         if existing:
             raise ValueError(f"El correo {correo_normalizado} ya consta en nuestros registros.")
+            
+        if data.ci and db.query(Usuario).filter(Usuario.ci == data.ci).first():
+            raise ValueError(f"Violación de Integridad: El CI {data.ci} ya está registrado en el sistema.")
             
         if data.type.lower() == "cliente":
             if data.empresa_id or data.sucursal_id:
@@ -97,6 +111,17 @@ class UsuarioService:
         rol_repo = RolUsuarioRepository()
         rol_repo.create(db, RolUsuarioCreate(rol_id=rol_id_basico, usuario_id=nuevo_usuario.id))
         
+        # Auto-crear entidad Técnico si el rol asignado es 'tecnico'
+        rol_asignado = db.query(Rol).filter(Rol.id == rol_id_basico).first()
+        if rol_asignado and rol_asignado.nombre.lower() == "tecnico":
+            if not db.query(Tecnico).filter(Tecnico.usuario_id == nuevo_usuario.id).first():
+                db.add(Tecnico(
+                    usuario_id=nuevo_usuario.id,
+                    especialidad="General",
+                    estado_operativo="disponible"
+                ))
+                db.flush()
+        
         return nuevo_usuario
 
     def update_perfil(self, db: Session, usuario_id: int, data: UsuarioUpdate, current_user):
@@ -116,5 +141,5 @@ class UsuarioService:
             
         self._validate_scope(current_user, target_usuario_id=user.id, target_empresa_id=user.empresa_id, target_sucursal_id=user.sucursal_id)
         if user.is_owner:
-            raise ValueError("No se puede inactivar al Administrador Principal de una empresa operando. Debe transferir la titularidad primero.")
+            raise ValueError("Acción Denegada: No se puede inactivar al Administrador Principal (Owner) de la empresa.")
         return self.repository.set_inactive(db, usuario_id)

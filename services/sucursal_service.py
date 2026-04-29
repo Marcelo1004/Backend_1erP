@@ -1,6 +1,10 @@
 from sqlalchemy.orm import Session
 from schemas.sucursal import SucursalCreate, SucursalUpdate
 from repositories.sucursal_repository import SucursalRepository
+from services.bitacora_service import BitacoraService
+from repositories.bitacora_repository import BitacoraRepository
+
+_bitacora = BitacoraService(BitacoraRepository())
 
 class SucursalService:
     def __init__(self, repository: SucursalRepository):
@@ -46,7 +50,10 @@ class SucursalService:
             if current_sucursales >= suscripcion.max_sucursales:
                 raise ValueError(f"Límite de sucursales alcanzado ({suscripcion.max_sucursales}) para la suscripción operativa del taller.")
                 
-        return self.repository.create(db, data)
+        sucursal = self.repository.create(db, data)
+        _bitacora.registrar(db, "sucursal", sucursal.id, "creada",
+            f"Sucursal '{sucursal.nombre}' creada para empresa_id={data.empresa_id}.")
+        return sucursal
 
     def update_sucursal(self, db: Session, sucursal_id: int, data: SucursalUpdate, current_user):
         sucursal = self.repository.get_by_id(db, sucursal_id)
@@ -55,11 +62,17 @@ class SucursalService:
         self._validate_scope(current_user, sucursal.empresa_id)
             
         clean_update = data.model_dump(exclude_unset=True)
-        return self.repository.update(db, sucursal_id, clean_update)
+        sucursal = self.repository.update(db, sucursal_id, clean_update)
+        _bitacora.registrar(db, "sucursal", sucursal_id, "actualizada",
+            f"Sucursal {sucursal_id} actualizada. Campos: {list(clean_update.keys())}")
+        return sucursal
 
     def soft_delete_sucursal(self, db: Session, sucursal_id: int, current_user):
         sucursal = self.repository.get_by_id(db, sucursal_id)
         if not sucursal:
             raise ValueError("Sucursal no encontrada")
         self._validate_scope(current_user, sucursal.empresa_id)
-        return self.repository.logical_delete(db, sucursal_id)
+        result = self.repository.logical_delete(db, sucursal_id)
+        _bitacora.registrar(db, "sucursal", sucursal_id, "inactivada",
+            f"Sucursal {sucursal_id} marcada como inactiva.")
+        return result

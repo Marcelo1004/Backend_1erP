@@ -1,6 +1,10 @@
 from sqlalchemy.orm import Session
-from schemas.tecnico import TecnicoCreate, TecnicoUpdate
+from schemas.tecnico import TecnicoCreate, TecnicoUpdate, TecnicoDisponibilidad
 from repositories.tecnico_repository import TecnicoRepository
+from services.bitacora_service import BitacoraService
+from repositories.bitacora_repository import BitacoraRepository
+
+_bitacora = BitacoraService(BitacoraRepository())
 
 class TecnicoService:
     def __init__(self, repository: TecnicoRepository):
@@ -12,6 +16,19 @@ class TecnicoService:
         elif current_user.empresa_id:
             return self.repository.get_by_empresa(db, current_user.empresa_id)
         return []
+
+    def get_tecnicos_disponibles(self, db: Session, current_user):
+        from models.tecnico import Tecnico
+        from models.usuario import Usuario
+        from models.enums import EstadoTecnico
+        
+        query = db.query(Tecnico).join(Usuario, Tecnico.usuario_id == Usuario.id)
+        query = query.filter(Tecnico.estado_operativo == EstadoTecnico.disponible.value)
+        
+        if not current_user.is_staff:
+            query = query.filter(Usuario.empresa_id == current_user.empresa_id)
+            
+        return query.all()
 
     def get_tecnico(self, db: Session, tecnico_id: int, current_user):
         tecnico = self.repository.get_by_id(db, tecnico_id)
@@ -67,7 +84,11 @@ class TecnicoService:
                     "Validación [3]: El usuario a registrar como técnico no pertenece a tu empresa."
                 )
 
-        return self.repository.create(db, data)
+        tecnico = self.repository.create(db, data)
+        _bitacora.registrar(db, "tecnico", tecnico.id, "creado",
+            f"Entidad Técnico creada para usuario_id={data.usuario_id}.",
+            usuario_id=getattr(current_user, 'id', None))
+        return tecnico
 
     def update_tecnico(self, db: Session, tecnico_id: int, data: TecnicoUpdate, current_user):
         tecnico = self.repository.get_by_id(db, tecnico_id)
@@ -75,14 +96,33 @@ class TecnicoService:
             raise ValueError("Técnico no encontrado.")
         self._validate_scope(db, current_user, tecnico)
         clean_update = data.model_dump(exclude_unset=True)
-        return self.repository.update(db, tecnico_id, clean_update)
+        result = self.repository.update(db, tecnico_id, clean_update)
+        _bitacora.registrar(db, "tecnico", tecnico_id, "actualizado",
+            f"Técnico {tecnico_id} actualizado. Campos: {list(clean_update.keys())}.",
+            usuario_id=getattr(current_user, 'id', None))
+        return result
 
     def inactivar_tecnico(self, db: Session, tecnico_id: int, current_user):
         tecnico = self.repository.get_by_id(db, tecnico_id)
         if not tecnico:
             raise ValueError("Técnico no encontrado.")
         self._validate_scope(db, current_user, tecnico)
-        return self.repository.logical_delete(db, tecnico_id)
+        result = self.repository.logical_delete(db, tecnico_id)
+        _bitacora.registrar(db, "tecnico", tecnico_id, "inactivado",
+            f"Técnico {tecnico_id} marcado como inactivo.",
+            usuario_id=getattr(current_user, 'id', None))
+        return result
+
+    def actualizar_disponibilidad(self, db: Session, data: TecnicoDisponibilidad, current_user):
+        tecnico = self.repository.get_by_usuario_id(db, current_user.id)
+        if not tecnico:
+            raise ValueError("No eres un técnico registrado.")
+            
+        res = self.repository.update(db, tecnico.id, {"estado_operativo": data.estado_operativo.value})
+        _bitacora.registrar(db, "tecnico", tecnico.id, "disponibilidad_cambiada",
+            f"Técnico cambió su disponibilidad a {data.estado_operativo.value}.",
+            usuario_id=current_user.id)
+        return res
 
     def _validate_scope(self, db: Session, current_user, tecnico):
         if current_user.is_staff:

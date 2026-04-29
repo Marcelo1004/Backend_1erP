@@ -4,7 +4,7 @@ from datetime import datetime
 from models.enums import EstadoOrganizacion
 
 class EmpresaBase(BaseModel):
-    nit: str
+    nit: int
     razon_soc: str
     nombre: str
     status: EstadoOrganizacion = EstadoOrganizacion.activo
@@ -13,7 +13,7 @@ class EmpresaCreate(EmpresaBase):
     pass
 
 class EmpresaUpdate(BaseModel):
-    nit: Optional[str] = None
+    nit: Optional[int] = None
     razon_soc: Optional[str] = None
     nombre: Optional[str] = None
     status: Optional[EstadoOrganizacion] = None

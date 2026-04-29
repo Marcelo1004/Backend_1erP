@@ -10,9 +10,10 @@ class EstadoUsuario(str, enum.Enum):
     baneado = "baneado"
 
 class EstadoTecnico(str, enum.Enum):
-    activo = "activo"
+    disponible = "disponible"
+    trabajando = "trabajando"
+    fuera_servicio = "fuera_servicio"
     inactivo = "inactivo"
-    ocupado = "ocupado"
 
 class MarcaVehiculo(str, enum.Enum):
     nissan = "nissan"
@@ -41,11 +42,13 @@ class EstadoOrganizacion(str, enum.Enum):
 class EstadoSolicitud(str, enum.Enum):
     pendiente_taller = "pendiente_taller"
     rechazada = "rechazada"
-    aceptada = "aceptada"
     tecnico_asignado = "tecnico_asignado"
     en_camino = "en_camino"
-    punto_encuentro = "punto_encuentro"
+    en_lugar = "en_lugar"
     trabajo_en_proceso = "trabajo_en_proceso"
+    pendiente_pago = "pendiente_pago"
+    pago_confirmado = "pago_confirmado"
+    diagnostico_registrado = "diagnostico_registrado"
     finalizada = "finalizada"
     cancelada = "cancelada"
 
@@ -53,6 +56,10 @@ class EstadoAsignacion(str, enum.Enum):
     pendiente = "pendiente"
     aceptada = "aceptada"
     rechazada = "rechazada"
+    en_camino = "en_camino"
+    en_lugar = "en_lugar"
+    trabajo_en_proceso = "trabajo_en_proceso"
+    trabajo_finalizado = "trabajo_finalizado"
 
 class EstadoDiagnostico(str, enum.Enum):
     borrador = "borrador"

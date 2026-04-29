@@ -1,6 +1,10 @@
 from sqlalchemy.orm import Session
 from schemas.empresa import EmpresaCreate, EmpresaUpdate
 from repositories.empresa_repository import EmpresaRepository
+from services.bitacora_service import BitacoraService
+from repositories.bitacora_repository import BitacoraRepository
+
+_bitacora = BitacoraService(BitacoraRepository())
 
 class EmpresaService:
     def __init__(self, repository: EmpresaRepository):
@@ -29,7 +33,10 @@ class EmpresaService:
         existing = self.repository.get_by_nit(db, data.nit)
         if existing:
             raise ValueError(f"Ya existe una empresa con ese NIT: '{data.nit}'")
-        return self.repository.create(db, data)
+        empresa = self.repository.create(db, data)
+        _bitacora.registrar(db, "empresa", empresa.id, "creada",
+            f"Empresa '{empresa.nombre}' creada con NIT {empresa.nit}.")
+        return empresa
 
     def update_empresa(self, db: Session, empresa_id: int, data: EmpresaUpdate, current_user):
         self._validate_scope(current_user, empresa_id)
@@ -44,11 +51,17 @@ class EmpresaService:
                 
         # Exclude unset extrae un diccionario limpisimo sin meter falsos None
         clean_update = data.model_dump(exclude_unset=True)
-        return self.repository.update(db, empresa_id, clean_update)
+        empresa = self.repository.update(db, empresa_id, clean_update)
+        _bitacora.registrar(db, "empresa", empresa_id, "actualizada",
+            f"Empresa {empresa_id} actualizada. Campos: {list(clean_update.keys())}")
+        return empresa
 
     def soft_delete_empresa(self, db: Session, empresa_id: int, current_user):
         self._validate_scope(current_user, empresa_id)
         empresa = self.repository.get_by_id(db, empresa_id)
         if not empresa:
             raise ValueError("Empresa no encontrada")
-        return self.repository.logical_delete(db, empresa_id)
+        result = self.repository.logical_delete(db, empresa_id)
+        _bitacora.registrar(db, "empresa", empresa_id, "inactivada",
+            f"Empresa {empresa_id} marcada como inactiva.")
+        return result

@@ -21,7 +21,7 @@ class Tecnico(Base):
     usuario_id = Column(Integer, ForeignKey("usuarios.id", ondelete="CASCADE"), nullable=False)
 
     especialidad = Column(String, nullable=True)
-    estado_operativo = Column(String, default="activo", nullable=False)  # enum: activo, inactivo, ocupado
+    estado_operativo = Column(String, default="disponible", nullable=False)  # enum: disponible, en_servicio, inactivo
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())

@@ -9,6 +9,7 @@ from models.rol import Rol
 from models.suscripcion import Suscripcion
 from services.auth_service import AuthService
 from models.enums import TipoUsuario
+from models.tecnico import Tecnico
 
 class OnboardingService:
     def __init__(self, auth_svc: AuthService):
@@ -49,15 +50,27 @@ class OnboardingService:
             admin_data['is_owner'] = True
             admin_data['empresa_id'] = empresa.id
             admin_data['suscripcion_id'] = susc_empresa.id
-            admin_data['sucursal_id'] = None 
+            admin_data['sucursal_id'] = sucursal.id 
             
             usuario = Usuario(**admin_data)
             db.add(usuario)
             db.flush()
             
-            # 4. Asignar Rol
-            rol_usuario = RolUsuario(rol_id=rol_admin.id, usuario_id=usuario.id)
-            db.add(rol_usuario)
+            # 4. Asignar Roles (Admin, Encargado, Tecnico)
+            for rname in ["administrador_taller", "encargado_taller", "tecnico"]:
+                r = db.query(Rol).filter(Rol.nombre == rname).first()
+                if not r:
+                    raise ValueError(f"Fallo Crítico: El rol '{rname}' no existe en el catálogo base.")
+                db.add(RolUsuario(rol_id=r.id, usuario_id=usuario.id))
+            
+            # 5. Auto-crear entidad Técnico (si no existe para este usuario)
+            if not db.query(Tecnico).filter(Tecnico.usuario_id == usuario.id).first():
+                nuevo_tecnico = Tecnico(
+                    usuario_id=usuario.id,
+                    especialidad="Dueño / General",
+                    estado_operativo="disponible"
+                )
+                db.add(nuevo_tecnico)
             
             db.commit()
             db.refresh(empresa)

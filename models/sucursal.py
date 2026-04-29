@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey
+from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey
 from sqlalchemy.sql import func
 from db import Base
 
@@ -9,7 +9,8 @@ class Sucursal(Base):
     empresa_id = Column(Integer, ForeignKey("empresas.id", ondelete="CASCADE"), nullable=False)
     nombre = Column(String, index=True, nullable=False)
     direccion = Column(String, nullable=False)
-    coordenadas = Column(String, nullable=True)
+    latitud = Column(Float, nullable=True)   # Geolocalización Bloque G
+    longitud = Column(Float, nullable=True)  # Geolocalización Bloque G
     telefono = Column(String, nullable=True)
     status = Column(String, default="activo", nullable=False)
 

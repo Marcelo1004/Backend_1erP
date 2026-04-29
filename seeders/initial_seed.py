@@ -223,7 +223,7 @@ def seed():
 
         # 5. Empresa
         print("Creando Empresa base...")
-        empresa, _ = get_or_create(db, Empresa, nit="1234567890", defaults={
+        empresa, _ = get_or_create(db, Empresa, nit=1234567890, defaults={
             "razon_soc": "Taller Veltra Motors S.R.L.",
             "nombre": "Veltra Motors",
             "status": "activo"
@@ -234,6 +234,8 @@ def seed():
         sucursal, _ = get_or_create(db, Sucursal, nombre="Veltra Norte", defaults={
             "direccion": "Av. Banzer Km 5.5",
             "telefono": "77700001",
+            "latitud": -17.7833,
+            "longitud": -63.1821,
             "empresa_id": empresa.id,
             "status": "activo"
         })
@@ -282,7 +284,7 @@ def seed():
         tecnico_usuario = usuarios_db["tecnico@taller.com"]
         get_or_create(db, Tecnico, usuario_id=tecnico_usuario.id, defaults={
             "especialidad": "Mecánica General",
-            "estado_operativo": "activo"
+            "estado_operativo": "disponible"
         })
 
         # 9. Notificaciones

@@ -14,6 +14,10 @@ class AsignacionResponder(BaseModel):
     """Usado por el Técnico para aceptar o rechazar una asignación."""
     estado: EstadoAsignacion  # solo: aceptada | rechazada
 
+class AsignacionProgreso(BaseModel):
+    """Usado por el Técnico para avanzar en el flujo operativo."""
+    estado: EstadoAsignacion  # aceptada -> en_camino -> en_lugar -> trabajo_en_proceso -> trabajo_finalizado
+
 class AsignacionResponse(AsignacionBase):
     id: int
     estado: EstadoAsignacion
